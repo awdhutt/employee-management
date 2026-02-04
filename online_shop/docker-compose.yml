@@ -1,0 +1,36 @@
+version: "3.9"
+services:
+  db:
+    image: mysql:8
+    container_name: shop_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: shop_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - shop_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpass"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    container_name: shop_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: rootpass
+      DB_NAME: shop_db
+    ports:
+      - "8001:8000"
+    restart: always
+
+volumes:
+  shop_db_data:

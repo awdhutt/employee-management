@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Online Shop</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1000px; margin: 20px auto; }
+    input, button { padding: 6px; margin: 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 6px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Online Shop</h1>
+
+  <div class="grid">
+    <div>
+      <h2>Products</h2>
+      <div>
+        <input id="pname" placeholder="Name">
+        <input id="pprice" placeholder="Price" type="number" min="0" step="0.01">
+        <input id="pstock" placeholder="Stock" type="number" min="0">
+        <button onclick="createProduct()">Add</button>
+        <button onclick="loadProducts()">Refresh</button>
+      </div>
+      <table id="prodTable">
+        <thead><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>Checkout</h2>
+      <div>
+        <input id="cust" placeholder="Customer Name">
+        <input id="itemPid" placeholder="Product ID" type="number" min="1">
+        <input id="itemQty" placeholder="Qty" type="number" min="1">
+        <button onclick="addItem()">Add to Cart</button>
+      </div>
+      <ul id="cart"></ul>
+      <button onclick="checkout()">Checkout</button>
+    </div>
+  </div>
+
+<script>
+let cart = [];
+
+async function createProduct() {
+  const payload = {
+    name: document.getElementById('pname').value,
+    price: parseFloat(document.getElementById('pprice').value),
+    stock: parseInt(document.getElementById('pstock').value)
+  };
+  const res = await fetch('/products', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  if (!res.ok) alert("Error"); else { alert("Added!"); loadProducts(); }
+}
+
+async function loadProducts() {
+  const res = await fetch('/products');
+  const data = await res.json();
+  const tbody = document.querySelector('#prodTable tbody');
+  tbody.innerHTML = "";
+  data.forEach(p => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.product_id}</td>
+      <td contenteditable="true">${p.name}</td>
+      <td contenteditable="true">${p.price}</td>
+      <td contenteditable="true">${p.stock}</td>
+      <td>
+        <button onclick="saveProduct(${p.product_id}, this)">Save</button>
+        <button onclick="delProduct(${p.product_id})">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function saveProduct(id, btn) {
+  const tr = btn.closest('tr');
+  const tds = tr.querySelectorAll('td');
+  const payload = {
+    name: tds[1].innerText,
+    price: parseFloat(tds[2].innerText),
+    stock: parseInt(tds[3].innerText)
+  };
+  const res = await fetch(`/products/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  if (!res.ok) alert("Error"); else alert("Saved!");
+}
+
+async function delProduct(id) {
+  const res = await fetch(`/products/${id}` , { method: 'DELETE' });
+  if (!res.ok) alert("Error"); else { alert("Deleted!"); loadProducts(); }
+}
+
+function addItem() {
+  const pid = parseInt(document.getElementById('itemPid').value);
+  const qty = parseInt(document.getElementById('itemQty').value);
+  cart.push({ product_id: pid, quantity: qty });
+  renderCart();
+}
+
+function renderCart() {
+  const ul = document.getElementById('cart');
+  ul.innerHTML = "";
+  cart.forEach((c, idx) => {
+    const li = document.createElement('li');
+    li.innerText = `Product ${c.product_id} x ${c.quantity}`;
+    const btn = document.createElement('button');
+    btn.innerText = 'Remove';
+    btn.onclick = () => { cart.splice(idx,1); renderCart(); }
+    li.appendChild(btn);
+    ul.appendChild(li);
+  });
+}
+
+async function checkout() {
+  const customer_name = document.getElementById('cust').value;
+  if (!customer_name || cart.length === 0) { alert("Add name and items"); return; }
+  const payload = { customer_name, items: cart };
+  const res = await fetch('/checkout', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const data = await res.json();
+  if (!res.ok) alert("Error: " + data.detail); else { alert("Order " + data.order_id + " placed!"); cart = []; renderCart(); }
+}
+
+loadProducts();
+</script>
+</body>
+</html>

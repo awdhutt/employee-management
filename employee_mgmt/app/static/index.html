@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Employee Management</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; }
+    input, button { padding: 6px; margin: 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Employee Management</h1>
+
+  <h2>Create Employee</h2>
+  <div>
+    <input id="emp_id" placeholder="ID" type="number" min="1">
+    <input id="name" placeholder="Name">
+    <input id="role" placeholder="Role">
+    <input id="salary" placeholder="Salary" type="number" min="0" step="0.01">
+    <input id="email" placeholder="Email">
+    <button onclick="createEmp()">Create</button>
+  </div>
+
+  <h2>Employees</h2>
+  <button onclick="loadEmployees()">Refresh</button>
+  <table id="empTable">
+    <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Salary</th><th>Email</th><th>Actions</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+<script>
+async function createEmp() {
+  const payload = {
+    emp_id: parseInt(document.getElementById('emp_id').value),
+    name: document.getElementById('name').value,
+    role: document.getElementById('role').value,
+    salary: parseFloat(document.getElementById('salary').value),
+    email: document.getElementById('email').value || null
+  };
+  const res = await fetch('/employees', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+  if (!res.ok) alert("Error: " + (await res.json()).detail); else { alert("Created!"); loadEmployees(); }
+}
+
+async function loadEmployees() {
+  const res = await fetch('/employees');
+  const data = await res.json();
+  const tbody = document.querySelector('#empTable tbody');
+  tbody.innerHTML = "";
+  data.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${e.emp_id}</td>
+      <td contenteditable="true">${e.name}</td>
+      <td contenteditable="true">${e.role}</td>
+      <td contenteditable="true">${e.salary}</td>
+      <td contenteditable="true">${e.email ?? ''}</td>
+      <td>
+        <button onclick="updateEmp(${e.emp_id}, this)">Save</button>
+        <button onclick="deleteEmp(${e.emp_id})">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function updateEmp(id, btn) {
+  const tr = btn.closest('tr');
+  const cells = tr.querySelectorAll('td');
+  const payload = {
+    name: cells[1].innerText,
+    role: cells[2].innerText,
+    salary: parseFloat(cells[3].innerText),
+    email: cells[4].innerText || null
+  };
+  const res = await fetch(`/employees/${id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+  if (!res.ok) alert("Error: " + (await res.json()).detail); else alert("Updated!");
+}
+
+async function deleteEmp(id) {
+  const res = await fetch(`/employees/${id}`, { method: 'DELETE' });
+  if (!res.ok) alert("Error: " + (await res.json()).detail); else { alert("Deleted!"); loadEmployees(); }
+}
+
+loadEmployees();
+</script>
+</body>
+</html>

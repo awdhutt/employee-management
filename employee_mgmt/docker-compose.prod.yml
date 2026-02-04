@@ -1,0 +1,21 @@
+version: "3.9"
+services:
+  api:
+    build: .
+    environment:
+      DB_HOST: YOUR_RDS_ENDPOINT
+      DB_PORT: "3306"
+      DB_USER: ems_user
+      DB_PASSWORD: YOUR_RDS_PASSWORD
+      DB_NAME: emp_db
+    restart: always
+
+  nginx:
+    image: nginx:alpine
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: always
